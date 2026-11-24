@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ten Thousand Coffee: Inventory Count</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#FFFFFF; --ink:#000000; --muted:#77726C; --rule:#E4E1DD; --panel:#F3F2F0;
+  --soft:#2F5E78; --soft-bg:#E2ECF2; --grand:#8A5A1E; --grand-bg:#F4E8D6;
+  --head:"Jost","TeX Gyre Adventor","Futura","Century Gothic",system-ui,sans-serif;
+  --body:"Newsreader","Lora",Georgia,"Times New Roman",serif;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --paper:#121212; --ink:#F5F4F2; --muted:#A8A29B; --rule:#2E2C2A; --panel:#1C1B1A;
+    --soft:#86B9D6; --soft-bg:#1A2830; --grand:#E3B577; --grand-bg:#2F2619; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#121212; --ink:#F5F4F2; --muted:#A8A29B; --rule:#2E2C2A; --panel:#1C1B1A;
+  --soft:#86B9D6; --soft-bg:#1A2830; --grand:#E3B577; --grand-bg:#2F2619; color-scheme:dark;
+}
+html{scroll-padding-top:calc(env(safe-area-inset-top,0px) + 120px)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.5}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--paper)}
+.wrap{max-width:860px;margin:0 auto;padding:36px 22px 80px}
+header{display:grid;grid-template-columns:auto 1fr;gap:26px;align-items:end;padding-bottom:22px;border-bottom:1px solid var(--ink);margin-bottom:22px}
+.mark{font-family:var(--head);font-weight:500;letter-spacing:.42em;font-size:.9rem;line-height:1.9;border:1px solid var(--ink);padding:16px 12px 16px 20px;text-align:center}
+.mark small{display:block;letter-spacing:.3em;font-size:.62rem;color:var(--muted);margin-top:2px}
+h1{font-family:var(--head);font-weight:400;font-size:clamp(2rem,6vw,3rem);line-height:1.05;letter-spacing:-.01em;margin:0 0 8px}
+.lede{margin:0;color:var(--muted);max-width:60ch}
+h2{font-family:var(--head);font-weight:500;font-size:1.35rem;margin:0;line-height:1.15}
+b,strong{font-family:var(--head);font-weight:600}
+button,input,select{font:inherit;color:inherit}
+
+/* setup strip */
+.setup{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--ink);margin-bottom:18px}
+.setup label{display:block;padding:10px 14px 12px;border-right:1px solid var(--rule)}
+.setup label:last-child{border-right:0}
+.setup .k{font-family:var(--head);font-size:.78rem;color:var(--muted);display:block}
+.setup select,.setup input{width:100%;border:0;background:transparent;font-family:var(--head);font-size:1.15rem;padding:2px 0;outline:none}
+.setup input::placeholder{color:var(--muted)}
+
+/* sticky bar */
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--paper);padding:10px 0 10px;border-bottom:1px solid var(--rule);margin-bottom:8px}
+.prog{display:flex;align-items:baseline;gap:12px;justify-content:space-between;flex-wrap:wrap}
+.prog .big{font-family:var(--head);font-size:1.6rem;line-height:1}
+.prog .big small{font-size:.85rem;color:var(--muted);margin-left:6px}
+.track{height:4px;background:var(--rule);margin:8px 0 10px}
+.track i{display:block;height:100%;background:var(--ink);width:0;transition:width .25s}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+.search{flex:1 1 180px;border:1px solid var(--ink);background:var(--paper);padding:8px 12px;font-family:var(--head);font-size:.95rem;min-width:0}
+.btn{font-family:var(--head);font-weight:500;font-size:.92rem;border:1px solid var(--ink);background:var(--paper);padding:8px 14px;cursor:pointer;min-height:42px}
+.btn.solid{background:var(--ink);color:var(--paper)}
+.btn.grand{background:var(--grand-bg);color:var(--grand);border-color:var(--grand)}
+.btn:focus-visible,.q:focus-visible,.step:focus-visible{outline:2px solid var(--soft);outline-offset:2px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips a{flex:0 0 auto;font-family:var(--head);font-size:.8rem;color:inherit;text-decoration:none;border:1px solid var(--rule);padding:4px 10px;white-space:nowrap}
+.chips a.full{background:var(--soft-bg);color:var(--soft);border-color:var(--soft)}
+.status{font-family:var(--head);font-size:.78rem;color:var(--muted)}
+
+/* sections */
+.sec{margin-top:30px}
+.sechead{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:end;padding-bottom:8px;border-bottom:1px solid var(--ink)}
+.sechead .num{font-family:var(--head);font-size:2.4rem;line-height:.9}
+.badge{font-family:var(--head);font-size:.74rem;padding:3px 9px;border:1px solid var(--ink);white-space:nowrap}
+.badge.raw{background:var(--grand-bg);color:var(--grand);border-color:var(--grand)}
+.badge.sup{background:var(--soft-bg);color:var(--soft);border-color:var(--soft)}
+.secmeta{font-family:var(--head);font-size:.8rem;color:var(--muted)}
+.row{display:grid;grid-template-columns:1fr auto;gap:10px 14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--rule)}
+.row.done .name::before{content:"✓ ";font-family:var(--head);color:var(--soft)}
+.name{font-size:1rem;line-height:1.3}
+.unit{font-family:var(--head);font-size:.78rem;color:var(--muted)}
+.ctl{display:flex;align-items:center;gap:6px}
+.step{width:48px;height:48px;border:1px solid var(--ink);background:var(--paper);font-family:var(--head);font-size:1.5rem;line-height:1;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.step:active{background:var(--panel)}
+.step.plus{background:var(--ink);color:var(--paper)}
+.q{width:72px;height:48px;text-align:center;border:1px solid var(--rule);background:var(--panel);font-family:var(--head);font-size:1.25rem}
+.q.untouched{color:var(--muted)}
+.case{height:48px;border:1px solid var(--grand);color:var(--grand);background:var(--grand-bg);font-family:var(--head);font-size:.8rem;padding:0 10px;cursor:pointer;touch-action:manipulation;line-height:1.1;white-space:nowrap}
+.case.minus{background:var(--paper)}
+.empty{padding:24px 0;color:var(--muted);font-style:italic}
+
+/* report */
+.report{display:none}
+body.show-report .count-view{display:none}
+body.show-report .report{display:block}
+.rephead{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;padding-bottom:10px;border-bottom:1px solid var(--ink);margin-bottom:14px}
+.totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--ink);margin-bottom:22px}
+.totals div{padding:10px 14px;border-right:1px solid var(--rule)}
+.totals div:last-child{border-right:0}
+.totals .k{font-family:var(--head);font-size:.78rem;color:var(--muted)}
+.totals .v{font-family:var(--head);font-size:1.6rem}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+th{font-family:var(--head);font-weight:500;text-align:left;border-bottom:1px solid var(--ink);padding:6px 8px}
+td{border-bottom:1px solid var(--rule);padding:6px 8px;vertical-align:top}
+td.n,th.n{text-align:right;font-family:var(--head);white-space:nowrap}
+td.cat{font-family:var(--head);font-weight:500;background:var(--panel)}
+td.ledger{font-family:var(--head);font-weight:600;font-size:1.05rem;padding-top:18px;border-bottom:1px solid var(--ink)}
+.miss{color:var(--grand);font-family:var(--head);font-size:.8rem}
+.note{margin-top:14px;font-size:.93rem;border-left:3px solid var(--ink);background:var(--panel);padding:9px 14px}
+textarea.copybox{position:fixed;left:-9999px;top:0}
+
+/* confirm sheet */
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:20}
+.sheet.on{display:flex}
+.sheet .card{background:var(--paper);border:1px solid var(--ink);max-width:480px;width:100%;padding:20px 20px calc(20px + env(safe-area-inset-bottom,0px))}
+.sheet .card p{margin:6px 0 16px}
+.toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--paper);font-family:var(--head);font-size:.9rem;padding:10px 16px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30}
+.toast.on{opacity:1}
+
+footer{margin-top:44px;padding-top:14px;border-top:1px solid var(--ink);color:var(--muted);font-size:.85rem;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+footer .m{font-family:var(--head);letter-spacing:.35em;color:var(--ink)}
+
+@media screen and (max-width:640px){
+  header{grid-template-columns:1fr}.mark{justify-self:start}
+  .setup{grid-template-columns:1fr 1fr}
+  .setup label:nth-child(2){border-right:0}
+  .setup label:last-child{grid-column:1/-1;border-top:1px solid var(--rule)}
+  .wrap{padding:24px 14px 64px}
+  .row{grid-template-columns:1fr}
+  .ctl{justify-content:flex-start;flex-wrap:wrap}
+  .totals{grid-template-columns:1fr}
+  .totals div{border-right:0;border-bottom:1px solid var(--rule)}
+}
+@media print{
+  @page{size:letter;margin:.5in .55in}
+  :root{--paper:#fff;--ink:#000;--muted:#555;--panel:#f3f2f0;--rule:#ccc}
+  body{font-size:9.8pt}
+  .wrap{padding:0;max-width:none}
+  .count-view,.noprint,.sheet,.toast{display:none!important}
+  .report{display:block!important}
+  td.cat,.badge,.totals{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  tr{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="mark">TEN<br>THOUSAND<small>COFFEE</small></div>
+  <div>
+    <h1>Inventory count</h1>
+    <p class="lede">Count every item in individual units. Tap + or −, or tap the number to type it. When you're done, open the report to copy it into the EOM spreadsheet.</p>
+  </div>
+</header>
+
+<div class="setup noprint">
+  <label><span class="k">Store</span>
+    <select id="store">
+      <option value="750">750 3rd Ave</option>
+      <option value="brd">1410 BRD</option>
+      <option value="14w">14W</option>
+    </select></label>
+  <label><span class="k">Count date</span><input id="cdate" type="date"></label>
+  <label><span class="k">Counted by</span><input id="cby" type="text" placeholder="Your name" maxlength="60"></label>
+</div>
+
+<div class="count-view">
+  <div class="bar noprint">
+    <div class="prog">
+      <div class="big"><span id="pDone">0</span><small>of <span id="pAll">0</span> items counted</small></div>
+      <span class="status" id="sync">Connecting…</span>
+    </div>
+    <div class="track"><i id="pBar"></i></div>
+    <div class="tools">
+      <input class="search" id="q" type="search" placeholder="Find an item" aria-label="Find an item">
+      <button class="btn solid" id="toReport">Finish &amp; view report</button>
+    </div>
+    <nav class="chips" id="chips" aria-label="Jump to section"></nav>
+  </div>
+  <div id="list"></div>
+  <div class="note">Counts save on this phone only — one phone per count. An item is marked ✓ once you touch it. If you have none of something, tap − once so it records as 0.</div>
+</div>
+
+<section class="report" id="report">
+  <div class="rephead">
+    <div><div class="status" id="repMeta"></div><h2>Count report</h2></div>
+    <div class="tools noprint">
+      <button class="btn" id="back">Back to counting</button>
+      <button class="btn solid" id="copy">Copy for spreadsheet</button>
+      <button class="btn" id="csv">Download CSV</button>
+      <button class="btn" id="print">Print</button>
+    </div>
+  </div>
+  <div class="totals">
+    <div><div class="k">Items counted</div><div class="v" id="tDone"></div></div>
+    <div><div class="k">Raw material items</div><div class="v" id="tRaw"></div></div>
+    <div><div class="k">Supplies items</div><div class="v" id="tSup"></div></div>
+  </div>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Item</th><th class="n">Units</th><th>Unit</th><th class="n">Case size</th></tr></thead>
+    <tbody id="repBody"></tbody>
+  </table></div>
+  <p class="note noprint">“Copy for spreadsheet” copies columns Ledger · Section · Item · Units · Unit · Case size, so you can paste straight into Excel or Google Sheets and total Raw and Supplies separately.</p>
+  <div class="noprint" style="margin-top:22px"><button class="btn grand" id="reset">Start a new count for this store</button></div>
+</section>
+
+<footer><span class="m">TEN THOUSAND</span><span>Inventory count · <span id="fStore"></span></span></footer>
+</div>
+
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shT">
+  <div class="card"><h2 id="shT">Start a new count?</h2>
+  <p id="shP">This clears every count for this store so the next count starts from zero. Copy or download the report first.</p>
+  <div class="tools"><button class="btn" id="shNo">Keep counts</button><button class="btn solid" id="shYes">Clear and start over</button></div></div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<textarea class="copybox" id="copybox" aria-hidden="true" tabindex="-1"></textarea>
+
+<script>
+const ITEMS = [{"id": "i000", "n": "Colombia Huila — 5 lb bag", "u": "5 lb bag", "pk": null, "pn": "case", "s": "Coffee Beans", "l": "Raw"}, {"id": "i001", "n": "Ethiopia Chechele — 5 lb bag", "u": "5 lb bag", "pk": null, "pn": "case", "s": "Coffee Beans", "l": "Raw"}, {"id": "i002", "n": "Decaf — 5 lb bag", "u": "5 lb bag", "pk": null, "pn": "case", "s": "Coffee Beans", "l": "Raw"}, {"id": "i003", "n": "New York City Blend — 5 lb bag", "u": "5 lb bag", "pk": null, "pn": "case", "s": "Coffee Beans", "l": "Raw"}, {"id": "i004", "n": "Sydney Blend — 5 lb bag", "u": "5 lb bag", "pk": null, "pn": "case", "s": "Coffee Beans", "l": "Raw"}, {"id": "i005", "n": "Colombia Huila — 12 oz retail bag", "u": "12 oz bag", "pk": null, "pn": "case", "s": "Retail Coffee Bags", "l": "Raw"}, {"id": "i006", "n": "Ethiopia Chechele — 12 oz retail bag", "u": "12 oz bag", "pk": null, "pn": "case", "s": "Retail Coffee Bags", "l": "Raw"}, {"id": "i007", "n": "Decaf — 12 oz retail bag", "u": "12 oz bag", "pk": null, "pn": "case", "s": "Retail Coffee Bags", "l": "Raw"}, {"id": "i008", "n": "New York City Blend — 12 oz retail bag", "u": "12 oz bag", "pk": null, "pn": "case", "s": "Retail Coffee Bags", "l": "Raw"}, {"id": "i009", "n": "Sydney Blend — 12 oz retail bag", "u": "12 oz bag", "pk": null, "pn": "case", "s": "Retail Coffee Bags", "l": "Raw"}, {"id": "i010", "n": "Whole Milk — gallon", "u": "gallon", "pk": null, "pn": "case", "s": "Dairy & Milk", "l": "Raw"}, {"id": "i011", "n": "2% Milk — gallon", "u": "gallon", "pk": null, "pn": "case", "s": "Dairy & Milk", "l": "Raw"}, {"id": "i012", "n": "Almond Milk Unsweetened (Califa)", "u": "carton", "pk": 6, "pn": "case", "s": "Dairy & Milk", "l": "Raw"}, {"id": "i013", "n": "Oat Milk (Oatly)", "u": "carton", "pk": 12, "pn": "case", "s": "Dairy & Milk", "l": "Raw"}, {"id": "i014", "n": "Heavy Cream 40% — quart", "u": "quart", "pk": null, "pn": "case", "s": "Dairy & Milk", "l": "Raw"}, {"id": "i015", "n": "Half & Half — quart", "u": "quart", "pk": null, "pn": "case", "s": "Dairy & Milk", "l": "Raw"}, {"id": "i016", "n": "Monin Amaretto Syrup 750 mL", "u": "bottle", "pk": null, "pn": "case", "s": "Syrups, Sauces & Bases", "l": "Raw"}, {"id": "i017", "n": "Monin Irish Cream Syrup", "u": "bottle", "pk": null, "pn": "case", "s": "Syrups, Sauces & Bases", "l": "Raw"}, {"id": "i018", "n": "Monin Pure Cane Syrup 750 mL", "u": "bottle", "pk": null, "pn": "case", "s": "Syrups, Sauces & Bases", "l": "Raw"}, {"id": "i019", "n": "Monin Vanilla Syrup 750 mL", "u": "bottle", "pk": null, "pn": "case", "s": "Syrups, Sauces & Bases", "l": "Raw"}, {"id": "i022", "n": "IMYO Jeju Green Tangerine Base", "u": "jar", "pk": 12, "pn": "case", "s": "Syrups, Sauces & Bases", "l": "Raw"}, {"id": "i023", "n": "Honey Ginger Tea", "u": "jar", "pk": 12, "pn": "case", "s": "Syrups, Sauces & Bases", "l": "Raw"}, {"id": "i025", "n": "Bossen Strawberry Syrup", "u": "bottle", "pk": null, "pn": "case", "s": "Syrups, Sauces & Bases", "l": "Raw"}, {"id": "i029", "n": "Ghirardelli Black Label Chocolate Sauce 64 oz", "u": "bottle", "pk": 6, "pn": "case", "s": "Syrups, Sauces & Bases", "l": "Raw"}, {"id": "i030", "n": "Ghirardelli Caramel Sauce 64 oz", "u": "bottle", "pk": 6, "pn": "case", "s": "Syrups, Sauces & Bases", "l": "Raw"}, {"id": "i034", "n": "Magnolia Sweetened Condensed Milk 14 oz", "u": "can", "pk": 24, "pn": "case", "s": "Syrups, Sauces & Bases", "l": "Raw"}, {"id": "i024", "n": "Strawberry Slices", "u": "unit", "pk": null, "pn": "case", "s": "Powders & Ingredients", "l": "Raw"}, {"id": "i026", "n": "Bossen Tiger Powder Purple Sweet Potato 2.2 lb", "u": "2.2 lb bag", "pk": null, "pn": "case", "s": "Powders & Ingredients", "l": "Raw"}, {"id": "i027", "n": "Aiya Sweetened Matcha Blend 1 kg", "u": "1 kg bag", "pk": 8, "pn": "case", "s": "Powders & Ingredients", "l": "Raw"}, {"id": "i028", "n": "Aiya Sweetened Roasted Matcha Blend 1 kg", "u": "1 kg bag", "pk": 8, "pn": "case", "s": "Powders & Ingredients", "l": "Raw"}, {"id": "i031", "n": "Ghirardelli Majestic Dutch Cocoa Powder 2 lb", "u": "2 lb bag", "pk": null, "pn": "case", "s": "Powders & Ingredients", "l": "Raw"}, {"id": "i032", "n": "Panela Sugarcane Powder 2 lb", "u": "2 lb bag", "pk": null, "pn": "case", "s": "Powders & Ingredients", "l": "Raw"}, {"id": "i033", "n": "Valrhona Dutched Cocoa Powder 6.6 lb", "u": "6.6 lb bag", "pk": null, "pn": "case", "s": "Powders & Ingredients", "l": "Raw"}, {"id": "i035", "n": "PJ's 100% Pure Chicory, Ground 5 lb", "u": "5 lb bag", "pk": null, "pn": "case", "s": "Powders & Ingredients", "l": "Raw"}, {"id": "i036", "n": "Bloomer Jet Black Cocoa Powder", "u": "bag", "pk": null, "pn": "case", "s": "Powders & Ingredients", "l": "Raw"}, {"id": "i051", "n": "Dried Orange Slices 300 g", "u": "300 g bag", "pk": null, "pn": "case", "s": "Powders & Ingredients", "l": "Raw"}, {"id": "i052", "n": "Callebaut 70/30 Dark Chocolate Block 11 lb", "u": "11 lb block", "pk": null, "pn": "case", "s": "Powders & Ingredients", "l": "Raw"}, {"id": "i053", "n": "Splenda Packets", "u": "packet", "pk": 2000, "pn": "case", "s": "Powders & Ingredients", "l": "Raw"}, {"id": "i054", "n": "Sugar in the Raw Packets", "u": "packet", "pk": 1200, "pn": "case", "s": "Powders & Ingredients", "l": "Raw"}, {"id": "i020", "n": "Saratoga Still Water (Grab n Go)", "u": "bottle", "pk": 24, "pn": "case", "s": "Grab n Go & Snacks", "l": "Raw"}, {"id": "i021", "n": "Saratoga Sparkling Water (Grab n Go)", "u": "bottle", "pk": 24, "pn": "case", "s": "Grab n Go & Snacks", "l": "Raw"}, {"id": "i050", "n": "Terra Blue Chips 5 oz", "u": "bag", "pk": null, "pn": "case", "s": "Grab n Go & Snacks", "l": "Raw"}, {"id": "i037", "n": "RTB Large Straight Butter Croissant", "u": "piece", "pk": 60, "pn": "case", "s": "Bakery & Pastry", "l": "Raw"}, {"id": "i038", "n": "RTB Chocolate Butter Croissant", "u": "piece", "pk": 90, "pn": "case", "s": "Bakery & Pastry", "l": "Raw"}, {"id": "i039", "n": "RTB Spinach Feta Bistro", "u": "piece", "pk": 36, "pn": "case", "s": "Bakery & Pastry", "l": "Raw"}, {"id": "i040", "n": "House of Scones Blueberry Scone", "u": "piece", "pk": 120, "pn": "case", "s": "Bakery & Pastry", "l": "Raw"}, {"id": "i041", "n": "Bacon & Egg Croissant", "u": "piece", "pk": 45, "pn": "case", "s": "Bakery & Pastry", "l": "Raw"}, {"id": "i042", "n": "Apple Pie Delight", "u": "piece", "pk": 88, "pn": "case", "s": "Bakery & Pastry", "l": "Raw"}, {"id": "i043", "n": "RTB Chocolate Avalanche Croissant", "u": "piece", "pk": 70, "pn": "case", "s": "Bakery & Pastry", "l": "Raw"}, {"id": "i044", "n": "Tiramisu Cheesecake Danish", "u": "piece", "pk": 84, "pn": "case", "s": "Bakery & Pastry", "l": "Raw"}, {"id": "i045", "n": "Cloud Castella — Strawberry", "u": "piece", "pk": 6, "pn": "case", "s": "Bakery & Pastry", "l": "Raw"}, {"id": "i046", "n": "Cloud Castella — Cream Cheese", "u": "piece", "pk": 6, "pn": "case", "s": "Bakery & Pastry", "l": "Raw"}, {"id": "i047", "n": "Cloud Castella — Chocolate", "u": "piece", "pk": 6, "pn": "case", "s": "Bakery & Pastry", "l": "Raw"}, {"id": "i048", "n": "Cloud Castella — Tiramisu", "u": "piece", "pk": 6, "pn": "case", "s": "Bakery & Pastry", "l": "Raw"}, {"id": "i049", "n": "Basque Cheesecake", "u": "piece", "pk": 6, "pn": "case", "s": "Bakery & Pastry", "l": "Raw"}, {"id": "i055", "n": "Choice 4 oz Double Wall Hot Cup (white)", "u": "cup", "pk": 1000, "pn": "case", "s": "Cups & Lids", "l": "Supplies"}, {"id": "i056", "n": "Noissue 4 oz Double Walled Paper Cup", "u": "cup", "pk": 500, "pn": "case", "s": "Cups & Lids", "l": "Supplies"}, {"id": "i057", "n": "Noissue 10 oz Double Walled Paper Cup", "u": "cup", "pk": 500, "pn": "case", "s": "Cups & Lids", "l": "Supplies"}, {"id": "i058", "n": "Unicup 10 oz Double Walled Paper Cup", "u": "cup", "pk": 500, "pn": "case", "s": "Cups & Lids", "l": "Supplies"}, {"id": "i059", "n": "Noissue 12 oz Double Walled Paper Cup", "u": "cup", "pk": 500, "pn": "case", "s": "Cups & Lids", "l": "Supplies"}, {"id": "i060", "n": "Unicup 12 oz Double Walled Paper Cup", "u": "cup", "pk": 500, "pn": "case", "s": "Cups & Lids", "l": "Supplies"}, {"id": "i061", "n": "Noissue 16 oz Double Walled Paper Cup", "u": "cup", "pk": 500, "pn": "case", "s": "Cups & Lids", "l": "Supplies"}, {"id": "i062", "n": "Unicup 16 oz Double Walled Paper Cup", "u": "cup", "pk": 500, "pn": "case", "s": "Cups & Lids", "l": "Supplies"}, {"id": "i063", "n": "Noissue 14 oz U-Shaped Cold Cup", "u": "cup", "pk": 1000, "pn": "case", "s": "Cups & Lids", "l": "Supplies"}, {"id": "i064", "n": "Unicup 12 oz PET Plastic Cup", "u": "cup", "pk": 1000, "pn": "case", "s": "Cups & Lids", "l": "Supplies"}, {"id": "i065", "n": "Noissue 18 oz U-Shaped Cold Cup", "u": "cup", "pk": 1000, "pn": "case", "s": "Cups & Lids", "l": "Supplies"}, {"id": "i066", "n": "Unicup 16 oz PET Plastic Cup", "u": "cup", "pk": 1000, "pn": "case", "s": "Cups & Lids", "l": "Supplies"}, {"id": "i067", "n": "Noissue Hot Cup Lid", "u": "lid", "pk": 2000, "pn": "case", "s": "Cups & Lids", "l": "Supplies"}, {"id": "i068", "n": "Unicup Hot Cup Lid", "u": "lid", "pk": 1000, "pn": "case", "s": "Cups & Lids", "l": "Supplies"}, {"id": "i069", "n": "Noissue 14/18 oz Cold Lid", "u": "lid", "pk": 1000, "pn": "case", "s": "Cups & Lids", "l": "Supplies"}, {"id": "i070", "n": "Unicup 12/16 oz PET Lid", "u": "lid", "pk": 1000, "pn": "case", "s": "Cups & Lids", "l": "Supplies"}, {"id": "i071", "n": "Airscape 1 kilo Canister — Matte Black", "u": "canister", "pk": null, "pn": "case", "s": "Bar Supplies", "l": "Supplies"}, {"id": "i072", "n": "Airscape 1 kilo Canister — Matte White", "u": "canister", "pk": null, "pn": "case", "s": "Bar Supplies", "l": "Supplies"}, {"id": "i073", "n": "Pastry Bag", "u": "bag", "pk": 1500, "pn": "case", "s": "Bar Supplies", "l": "Supplies"}, {"id": "i074", "n": "Parchment Paper", "u": "sheet", "pk": 5000, "pn": "case", "s": "Bar Supplies", "l": "Supplies"}, {"id": "i079", "n": "Choice 7 3/4\" Jumbo Black Wrapped Straw", "u": "straw", "pk": 12000, "pn": "case", "s": "Bar Supplies", "l": "Supplies"}, {"id": "i080", "n": "Choice 7 1/2\" Wooden Stirrer", "u": "stirrer", "pk": 1000, "pn": "pack", "s": "Bar Supplies", "l": "Supplies"}, {"id": "i081", "n": "EcoChoice Pulp Fiber 2-Cup Carrier", "u": "carrier", "pk": 300, "pn": "case", "s": "Bar Supplies", "l": "Supplies"}, {"id": "i082", "n": "EcoChoice Pulp Fiber 4-Cup Carrier", "u": "carrier", "pk": 300, "pn": "case", "s": "Bar Supplies", "l": "Supplies"}, {"id": "i083", "n": "Bunn 1.5 Gal Coffee Filter", "u": "filter", "pk": 500, "pn": "case", "s": "Bar Supplies", "l": "Supplies"}, {"id": "i084", "n": "Toddy Cold Brew Filter", "u": "filter", "pk": 50, "pn": "pack", "s": "Bar Supplies", "l": "Supplies"}, {"id": "i085", "n": "Toddy Cold Brew Strainer", "u": "strainer", "pk": null, "pn": "case", "s": "Bar Supplies", "l": "Supplies"}, {"id": "i086", "n": "Hario V60 Filter Size 02", "u": "filter", "pk": 100, "pn": "pack", "s": "Bar Supplies", "l": "Supplies"}, {"id": "i075", "n": "Take-Out Bag Black (Noissue)", "u": "bag", "pk": 150, "pn": "case", "s": "To-Go Packaging", "l": "Supplies"}, {"id": "i076", "n": "Take-Out Bag White (Noissue)", "u": "bag", "pk": 150, "pn": "case", "s": "To-Go Packaging", "l": "Supplies"}, {"id": "i077", "n": "Take-Out Bag (Unicup)", "u": "bag", "pk": 200, "pn": "case", "s": "To-Go Packaging", "l": "Supplies"}, {"id": "i078", "n": "Clamshell Container", "u": "container", "pk": null, "pn": "case", "s": "To-Go Packaging", "l": "Supplies"}, {"id": "i087", "n": "Retail Bean Bag 7 oz (empty)", "u": "bag", "pk": 1000, "pn": "case", "s": "To-Go Packaging", "l": "Supplies"}, {"id": "i088", "n": "Kinto To-Go Tumbler 360 mL Black", "u": "tumbler", "pk": null, "pn": "case", "s": "Merch & Retail", "l": "Supplies"}, {"id": "i089", "n": "Kinto To-Go Tumbler 360 mL White", "u": "tumbler", "pk": null, "pn": "case", "s": "Merch & Retail", "l": "Supplies"}, {"id": "i090", "n": "Kinto Travel Tumbler 500 mL Black", "u": "tumbler", "pk": null, "pn": "case", "s": "Merch & Retail", "l": "Supplies"}, {"id": "i091", "n": "Kinto Travel Tumbler 500 mL White", "u": "tumbler", "pk": null, "pn": "case", "s": "Merch & Retail", "l": "Supplies"}, {"id": "i092", "n": "Kinto Workout Bottle Smoke", "u": "bottle", "pk": null, "pn": "case", "s": "Merch & Retail", "l": "Supplies"}, {"id": "i093", "n": "Kinto Workout Bottle Clear", "u": "bottle", "pk": null, "pn": "case", "s": "Merch & Retail", "l": "Supplies"}, {"id": "i094", "n": "NYC Drip Bag", "u": "drip bag", "pk": null, "pn": "case", "s": "Merch & Retail", "l": "Supplies"}, {"id": "i095", "n": "Sydney Drip Bag", "u": "drip bag", "pk": null, "pn": "case", "s": "Merch & Retail", "l": "Supplies"}, {"id": "i096", "n": "Kinto OCT Coffee Jug 600 mL", "u": "jug", "pk": null, "pn": "case", "s": "Merch & Retail", "l": "Supplies"}, {"id": "i097", "n": "Wood Nonslip Tray", "u": "tray", "pk": null, "pn": "case", "s": "Merch & Retail", "l": "Supplies"}, {"id": "i098", "n": "Drip Bag Gift Set", "u": "box", "pk": 14, "pn": "case", "s": "Merch & Retail", "l": "Supplies"}, {"id": "i099", "n": "Ten Thousand Apron (front, dark grey)", "u": "apron", "pk": null, "pn": "case", "s": "Merch & Retail", "l": "Supplies"}, {"id": "i100", "n": "Ten Thousand Hat", "u": "hat", "pk": null, "pn": "case", "s": "Merch & Retail", "l": "Supplies"}, {"id": "i101", "n": "Ten Thousand Shirt White S", "u": "shirt", "pk": null, "pn": "case", "s": "Merch & Retail", "l": "Supplies"}, {"id": "i102", "n": "Ten Thousand Shirt White L", "u": "shirt", "pk": null, "pn": "case", "s": "Merch & Retail", "l": "Supplies"}, {"id": "i103", "n": "Ten Thousand Shirt Black S", "u": "shirt", "pk": null, "pn": "case", "s": "Merch & Retail", "l": "Supplies"}, {"id": "i104", "n": "Ten Thousand Shirt Black L", "u": "shirt", "pk": null, "pn": "case", "s": "Merch & Retail", "l": "Supplies"}, {"id": "i105", "n": "Noble Black Nitrile Gloves — Medium", "u": "box", "pk": 10, "pn": "case", "s": "Bakery Supplies", "l": "Supplies"}, {"id": "i106", "n": "Noble Black Nitrile Gloves — Large", "u": "box", "pk": 10, "pn": "case", "s": "Bakery Supplies", "l": "Supplies"}, {"id": "i107", "n": "Baker's Mark Parchment Pan Liner — Full Size", "u": "sheet", "pk": 1000, "pn": "case", "s": "Bakery Supplies", "l": "Supplies"}, {"id": "i108", "n": "Baker's Mark Parchment Pan Liner — Half Size", "u": "sheet", "pk": 1000, "pn": "case", "s": "Bakery Supplies", "l": "Supplies"}, {"id": "i109", "n": "Choice SafeCut 18\" Food Service Film", "u": "roll", "pk": null, "pn": "case", "s": "Bakery Supplies", "l": "Supplies"}, {"id": "i110", "n": "Urnex Cafiza Espresso Cleaning Powder 20 oz", "u": "tub", "pk": null, "pn": "case", "s": "Cleaning Supplies", "l": "Supplies"}, {"id": "i111", "n": "Urnex Rinza Milk Frother Cleaner 1 L", "u": "bottle", "pk": null, "pn": "case", "s": "Cleaning Supplies", "l": "Supplies"}, {"id": "i112", "n": "Choice 2-Ply Beverage Napkin", "u": "napkin", "pk": 3000, "pn": "case", "s": "Cleaning Supplies", "l": "Supplies"}, {"id": "i113", "n": "Lavex M-Fold Towel", "u": "towel", "pk": 4000, "pn": "case", "s": "Cleaning Supplies", "l": "Supplies"}, {"id": "i114", "n": "Lavex 2-Ply Toilet Paper", "u": "roll", "pk": 96, "pn": "case", "s": "Cleaning Supplies", "l": "Supplies"}, {"id": "i115", "n": "Li'l Herc 55-60 Gal Trash Liner (black)", "u": "liner", "pk": 100, "pn": "case", "s": "Cleaning Supplies", "l": "Supplies"}, {"id": "i116", "n": "Li'l Herc 55-60 Gal Trash Liner (clear/recycle)", "u": "liner", "pk": 100, "pn": "case", "s": "Cleaning Supplies", "l": "Supplies"}, {"id": "i117", "n": "Advantage Concentrated Pine Cleaner 1 gal", "u": "gallon", "pk": 4, "pn": "case", "s": "Cleaning Supplies", "l": "Supplies"}, {"id": "i118", "n": "Pure Bright Bleach 1 gal", "u": "gallon", "pk": 6, "pn": "case", "s": "Cleaning Supplies", "l": "Supplies"}, {"id": "i119", "n": "Ecos Pro Dishmate Dish Liquid 25 oz", "u": "bottle", "pk": 6, "pn": "case", "s": "Cleaning Supplies", "l": "Supplies"}, {"id": "i120", "n": "Windex 32 oz", "u": "bottle", "pk": 8, "pn": "case", "s": "Cleaning Supplies", "l": "Supplies"}, {"id": "i121", "n": "Windex Multi-Surface Disinfectant 32 oz", "u": "bottle", "pk": 8, "pn": "case", "s": "Cleaning Supplies", "l": "Supplies"}, {"id": "i122", "n": "Noble Third Sink Sanitizer 128 oz", "u": "jug", "pk": 4, "pn": "case", "s": "Cleaning Supplies", "l": "Supplies"}, {"id": "i123", "n": "Noble Washing Machine Detergent 2.5 gal (red)", "u": "jug", "pk": 2, "pn": "case", "s": "Cleaning Supplies", "l": "Supplies"}, {"id": "i124", "n": "Dial Hand Soap 16 oz", "u": "bottle", "pk": 12, "pn": "case", "s": "Cleaning Supplies", "l": "Supplies"}, {"id": "i125", "n": "Lavex Heavy Duty Cellulose Sponge", "u": "sponge", "pk": 6, "pn": "pack", "s": "Cleaning Supplies", "l": "Supplies"}, {"id": "i126", "n": "Lavex Microfiber Cloth", "u": "cloth", "pk": 12, "pn": "pack", "s": "Cleaning Supplies", "l": "Supplies"}, {"id": "i127", "n": "MaxStick Sticky Thermal Receipt Roll 3.125\"", "u": "roll", "pk": 32, "pn": "case", "s": "Office Supplies", "l": "Supplies"}, {"id": "i128", "n": "Thermal POS Paper Roll 3.125\"", "u": "roll", "pk": 50, "pn": "case", "s": "Office Supplies", "l": "Supplies"}, {"id": "i129", "n": "Rayovac AAA Batteries", "u": "battery", "pk": 24, "pn": "pack", "s": "Office Supplies", "l": "Supplies"}, {"id": "i130", "n": "Black Ballpoint Pen", "u": "pen", "pk": 12, "pn": "pack", "s": "Office Supplies", "l": "Supplies"}, {"id": "i131", "n": "Black Sharpie", "u": "marker", "pk": 36, "pn": "case", "s": "Office Supplies", "l": "Supplies"}, {"id": "i132", "n": "Masking Tape 0.75\" x 60 yd", "u": "roll", "pk": 12, "pn": "case", "s": "Office Supplies", "l": "Supplies"}, {"id": "i133", "n": "FreezFraud Deposit Bag 9\" x 12\"", "u": "bag", "pk": 100, "pn": "pack", "s": "Office Supplies", "l": "Supplies"}];
+const ORDER = ["Coffee Beans", "Retail Coffee Bags", "Dairy & Milk", "Syrups, Sauces & Bases", "Powders & Ingredients", "Grab n Go & Snacks", "Bakery & Pastry", "Cups & Lids", "Bar Supplies", "To-Go Packaging", "Merch & Retail", "Bakery Supplies", "Cleaning Supplies", "Office Supplies"];
+const STORES = {"750":"750 3rd Ave","brd":"1410 BRD","14w":"14W"};
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const byId = Object.fromEntries(ITEMS.map(i => [i.id, i]));
+
+function ls(k, v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k, v); }catch(e){ return null; } }
+let store = ls("tt.store") || "brd";
+if(!STORES[store]) store = "brd";
+$("#store").value = store;
+$("#cby").value = ls("tt.cby") || "";
+const today = new Date(); const pad = n => String(n).padStart(2,"0");
+$("#cdate").value = ls("tt.cdate."+store) || `${today.getFullYear()}-${pad(today.getMonth()+1)}-${pad(today.getDate())}`;
+
+let counts = {};          // id -> number (present = touched)
+let pending = {};         // id -> timer
+let db = null, unsub = null, mode = "local";
+
+function loadLocal(){ try{ counts = JSON.parse(ls("tt.counts."+store) || "{}") || {}; }catch(e){ counts = {}; } }
+function saveLocal(){ ls("tt.counts."+store, JSON.stringify(counts)); }
+function setSync(t){ $("#sync").textContent = t; }
+
+/* ---------- render list ---------- */
+function plural(u, n){ if(n===1) return u; if(/(s|sh|ch|x)$/.test(u)) return u+"es"; if(/ bag$|^bag$|\d/.test(u)&&!/s$/.test(u)) return u+"s"; return u+"s"; }
+function buildList(){
+  const groups = ORDER.map(s => ({s, items: ITEMS.filter(i => i.s===s)})).filter(g => g.items.length);
+  $("#chips").innerHTML = groups.map((g,k) => `<a href="#sec${k}" data-sec="${esc(g.s)}">${esc(g.s)}</a>`).join("");
+  $("#list").innerHTML = groups.map((g,k) => {
+    const led = g.items[0].l;
+    return `<section class="sec" id="sec${k}" data-sec="${esc(g.s)}">
+      <div class="sechead"><div class="num">${pad(k+1)}</div><div><div class="secmeta" data-meta="${esc(g.s)}"></div><h2>${esc(g.s)}</h2></div>
+      <span class="badge ${led==="Raw"?"raw":"sup"}">${led==="Raw"?"Raw material":"Supplies"}</span></div>
+      ${g.items.map(i => `<div class="row" data-id="${i.id}" data-name="${esc(i.n.toLowerCase())}">
+        <div><div class="name">${esc(i.n)}</div><div class="unit">Count by ${esc(i.u)}${i.pk?` · ${i.pk} per ${esc(i.pn)}`:""}</div></div>
+        <div class="ctl">
+          ${i.pk?`<button class="case minus" data-act="-pk" aria-label="Remove one ${esc(i.pn)} of ${esc(i.n)}">−${esc(i.pn)}</button>`:""}
+          <button class="step" data-act="-1" aria-label="Minus one ${esc(i.u)} of ${esc(i.n)}">−</button>
+          <input class="q" inputmode="decimal" aria-label="Count of ${esc(i.n)}" data-act="set">
+          <button class="step plus" data-act="+1" aria-label="Plus one ${esc(i.u)} of ${esc(i.n)}">+</button>
+          ${i.pk?`<button class="case" data-act="+pk" aria-label="Add one ${esc(i.pn)} of ${esc(i.n)}">+${esc(i.pn)}<br>(${i.pk})</button>`:""}
+        </div></div>`).join("")}
+    </section>`;
+  }).join("");
+  $("#pAll").textContent = ITEMS.length;
+}
+function paintRow(id){
+  const row = document.querySelector(`.row[data-id="${id}"]`); if(!row) return;
+  const has = Object.prototype.hasOwnProperty.call(counts, id);
+  const inp = row.querySelector(".q");
+  if(document.activeElement !== inp){ inp.value = has ? fmt(counts[id]) : ""; inp.placeholder = has ? "" : "–"; }
+  inp.classList.toggle("untouched", !has);
+  row.classList.toggle("done", has);
+}
+function fmt(n){ return Number.isInteger(n) ? String(n) : String(Math.round(n*100)/100); }
+function paintAll(){ ITEMS.forEach(i => paintRow(i.id)); paintProgress(); }
+function paintProgress(){
+  const done = ITEMS.filter(i => Object.prototype.hasOwnProperty.call(counts, i.id)).length;
+  $("#pDone").textContent = done;
+  $("#pBar").style.width = (done/ITEMS.length*100)+"%";
+  ORDER.forEach(s => {
+    const its = ITEMS.filter(i => i.s===s); if(!its.length) return;
+    const d = its.filter(i => Object.prototype.hasOwnProperty.call(counts, i.id)).length;
+    const m = document.querySelector(`[data-meta="${CSS.escape(s)}"]`); if(m) m.textContent = `${d} of ${its.length} counted`;
+    const c = document.querySelector(`.chips a[data-sec="${CSS.escape(s)}"]`); if(c) c.classList.toggle("full", d===its.length);
+  });
+}
+
+/* ---------- changes ---------- */
+function change(id, v){
+  v = Math.max(0, Math.round(v*100)/100);
+  counts[id] = v; paintRow(id); paintProgress();
+  if(mode === "db"){
+    clearTimeout(pending[id]);
+    pending[id] = setTimeout(() => {
+      const val = counts[id];
+      db.collection(`stores/${store}/counts`).doc(id).set({qty: val, at: Date.now()})
+        .then(() => { delete pending[id]; setSync("Saved · shared with your team"); })
+        .catch(e => { delete pending[id]; setSync("Couldn't save — check connection"); });
+    }, 350);
+  } else saveLocal();
+}
+$("#list").addEventListener("click", e => {
+  const b = e.target.closest("button[data-act]"); if(!b) return;
+  const id = b.closest(".row").dataset.id, it = byId[id];
+  const cur = counts[id] ?? 0, a = b.dataset.act;
+  if(a==="+1") change(id, cur+1);
+  else if(a==="-1") change(id, cur-1);
+  else if(a==="+pk") change(id, cur+it.pk);
+  else if(a==="-pk") change(id, cur-it.pk);
+});
+$("#list").addEventListener("focusin", e => { if(e.target.matches(".q")) e.target.select(); });
+$("#list").addEventListener("change", e => {
+  if(!e.target.matches(".q")) return;
+  const id = e.target.closest(".row").dataset.id, raw = e.target.value.trim();
+  if(raw==="") { paintRow(id); return; }
+  const v = parseFloat(raw.replace(/,/g,""));
+  if(isNaN(v)) { paintRow(id); toast("Enter a number"); return; }
+  change(id, v);
+});
+$("#list").addEventListener("keydown", e => { if(e.target.matches(".q") && e.key==="Enter") e.target.blur(); });
+
+/* search */
+$("#q").addEventListener("input", e => {
+  const q = e.target.value.trim().toLowerCase();
+  document.querySelectorAll(".row").forEach(r => r.hidden = q && !r.dataset.name.includes(q));
+  document.querySelectorAll(".sec").forEach(s => s.hidden = q && !s.querySelector(".row:not([hidden])"));
+});
+
+/* ---------- store switching & sync ---------- */
+function startSync(){
+  if(unsub){ unsub(); unsub = null; }
+  Object.values(pending).forEach(clearTimeout); pending = {};
+  $("#fStore").textContent = STORES[store];
+  if(mode !== "db"){ loadLocal(); paintAll(); setSync("Saved on this phone"); return; }
+  counts = {}; paintAll(); setSync("Loading counts…");
+  const timer = setTimeout(() => setSync("Still loading — check connection"), 10000);
+  unsub = db.collection(`stores/${store}/counts`).onSnapshot(snap => {
+    clearTimeout(timer);
+    const next = {};
+    snap.docs.forEach(d => { const v = d.data(); if(byId[d.id] && v && typeof v.qty === "number") next[d.id] = v.qty; });
+    Object.keys(pending).forEach(id => { if(id in counts) next[id] = counts[id]; });
+    counts = next; paintAll();
+    setSync("Live · shared with your team");
+  }, err => { clearTimeout(timer); setSync(err && err.code==="not_granted" ? "View only — ask Chris for edit access" : "Connection problem"); });
+}
+$("#store").addEventListener("change", e => {
+  store = e.target.value; ls("tt.store", store);
+  $("#cdate").value = ls("tt.cdate."+store) || $("#cdate").value;
+  startSync();
+});
+$("#cdate").addEventListener("change", e => ls("tt.cdate."+store, e.target.value));
+$("#cby").addEventListener("input", e => ls("tt.cby", e.target.value));
+
+/* ---------- report ---------- */
+function rows(){ return ITEMS.map(i => ({...i, q: Object.prototype.hasOwnProperty.call(counts, i.id) ? counts[i.id] : null})); }
+function buildReport(){
+  const r = rows(), done = r.filter(x => x.q!==null).length;
+  $("#tDone").textContent = `${done} / ${r.length}`;
+  $("#tRaw").textContent = r.filter(x => x.l==="Raw").length;
+  $("#tSup").textContent = r.filter(x => x.l==="Supplies").length;
+  $("#repMeta").textContent = `${STORES[store]} · ${$("#cdate").value || "No date"}${$("#cby").value.trim() ? " · Counted by " + $("#cby").value.trim() : ""}`;
+  let html = "";
+  ["Raw","Supplies"].forEach(L => {
+    html += `<tr><td class="ledger" colspan="4">${L==="Raw"?"Raw material":"Supplies"}</td></tr>`;
+    ORDER.forEach(s => {
+      const its = r.filter(x => x.l===L && x.s===s); if(!its.length) return;
+      html += `<tr><td class="cat" colspan="4">${esc(s)}</td></tr>`;
+      its.forEach(x => html += `<tr><td>${esc(x.n)}</td><td class="n">${x.q===null?'<span class="miss">not counted</span>':fmt(x.q)}</td><td>${esc(x.u)}</td><td class="n">${x.pk?x.pk+" / "+esc(x.pn):""}</td></tr>`);
+    });
+  });
+  $("#repBody").innerHTML = html;
+}
+function table(sep){
+  const q = v => sep===","&&/[",\n]/.test(v) ? `"${v.replace(/"/g,'""')}"` : v.replace(/\t/g," ");
+  const head = ["Store","Count date","Counted by","Ledger","Section","Item","Units","Unit","Case size"];
+  const meta = [STORES[store], $("#cdate").value, $("#cby").value.trim()];
+  const lines = [head.map(q).join(sep)];
+  ["Raw","Supplies"].forEach(L => ORDER.forEach(s => rows().filter(x => x.l===L && x.s===s).forEach(x =>
+    lines.push([...meta, L==="Raw"?"Raw Material":"Supplies", s, x.n, x.q===null?"":fmt(x.q), x.u, x.pk?String(x.pk):""].map(v => q(String(v))).join(sep)))));
+  return lines.join("\n");
+}
+$("#toReport").addEventListener("click", () => { buildReport(); document.body.classList.add("show-report"); window.scrollTo(0,0); });
+$("#back").addEventListener("click", () => { document.body.classList.remove("show-report"); window.scrollTo(0,0); });
+$("#print").addEventListener("click", () => window.print());
+$("#copy").addEventListener("click", async () => {
+  const t = table("\t");
+  try{ await navigator.clipboard.writeText(t); toast("Copied — paste into your spreadsheet"); return; }catch(e){}
+  const box = $("#copybox"); box.value = t; box.select();
+  try{ document.execCommand("copy") ? toast("Copied — paste into your spreadsheet") : toast("Copy blocked — use Download CSV"); }catch(e){ toast("Copy blocked — use Download CSV"); }
+});
+$("#csv").addEventListener("click", () => {
+  const name = `TT_${STORES[store].replace(/\s+/g,"")}_Count_${$("#cdate").value || "undated"}.csv`;
+  const blob = new Blob(["\ufeff" + table(",")], {type: "text/csv;charset=utf-8"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+/* reset */
+$("#reset").addEventListener("click", () => { $("#shP").textContent = `This clears every count for ${STORES[store]} so the next count starts from zero. Copy or download the report first.`; $("#sheet").classList.add("on"); $("#shNo").focus(); });
+$("#shNo").addEventListener("click", () => $("#sheet").classList.remove("on"));
+$("#shYes").addEventListener("click", async () => {
+  $("#sheet").classList.remove("on");
+  if(mode==="db"){
+    const ids = Object.keys(counts);
+    counts = {}; paintAll(); buildReport();
+    for(const id of ids){ try{ await db.collection(`stores/${store}/counts`).doc(id).delete(); }catch(e){ setSync("Some counts couldn't be cleared"); } }
+  } else { counts = {}; saveLocal(); paintAll(); buildReport(); }
+  document.body.classList.remove("show-report"); window.scrollTo(0,0); toast("New count started");
+});
+document.addEventListener("keydown", e => { if(e.key==="Escape") $("#sheet").classList.remove("on"); });
+
+let tt; function toast(t){ const el = $("#toast"); el.textContent = t; el.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => el.classList.remove("on"), 2200); }
+
+/* ---------- boot ---------- */
+buildList(); loadLocal(); paintAll(); $("#fStore").textContent = STORES[store]; setSync("Connecting…");
+mode = "local";
+startSync();
+</script>
+</body>
+</html>
